@@ -138,6 +138,9 @@ final class Banner {
 			);
 		}
 
+		$logging_enabled = ! array_key_exists( 'consent_logging_enabled', $settings ) || ! empty( $settings['consent_logging_enabled'] );
+		$log_nonce       = $logging_enabled && ! $is_preview ? wp_create_nonce( 'wpeu-cs-log' ) : null;
+
 		$secure_js     = $cookie_secure ? "'; Secure'" : "''";
 		$is_preview_js = $is_preview ? 'true' : 'false';
 		$reload_js     = $reload_on_revoke ? 'true' : 'false';
@@ -155,23 +158,23 @@ final class Banner {
 			. 'document.dispatchEvent(new CustomEvent("wp_api_set_consent",{detail:{category:category,status:status}}));'
 			. '};}'
 			. 'if(isPreview&&typeof cc.reset==="function"){cc.reset(true);}'
-			. 'const getWpeuUuid=function(){const name="wpeu_consent_uuid=";const decodedCookie=decodeURIComponent(document.cookie);'
-			. 'const ca=decodedCookie.split(";");for(let i=0;i<ca.length;i++){let c=ca[i];while(c.charAt(0)===" "){c=c.substring(1);}'
-			. 'if(c.indexOf(name)===0){return c.substring(name.length,c.length);}}return "";};'
+			. 'const logNonce=' . wp_json_encode( $log_nonce ) . ';'
+			. 'const uuidCookie=document.cookie.match(/(?:^|; *)wpeu_consent_uuid=([^;]*)/);'
+			. 'if(!isPreview&&!logNonce&&uuidCookie){document.cookie="wpeu_consent_uuid="+cookieMaxAge(0,' . $secure_js . ');}'
 			. 'const generateWpeuUuid=function(){return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(c){'
 			. 'const r=Math.random()*16|0,v=c==="x"?r:(r&0x3|0x8);return v.toString(16);});};'
-			. 'let wpeuUuid=getWpeuUuid();'
-			. 'const ensureWpeuUuid=function(){if(isPreview){return "";}if(wpeuUuid){return wpeuUuid;}'
+			. 'let wpeuUuid=uuidCookie?uuidCookie[1]:"";'
+			. 'const ensureWpeuUuid=function(){if(wpeuUuid){return wpeuUuid;}'
 			. 'wpeuUuid=generateWpeuUuid();document.cookie="wpeu_consent_uuid="+wpeuUuid+cookieMaxAge(34128000,' . $secure_js . ');'
 			. 'return wpeuUuid;};'
-			. 'const logConsentEvent=function(eventType,categories){if(isPreview||!ensureWpeuUuid()){return;}'
+			. 'const logConsentEvent=function(eventType,categories){if(!logNonce){return;}'
 			. 'const data=new FormData();data.append("action","wpeu_cs_log_consent");'
-			. 'data.append("nonce",' . wp_json_encode( wp_create_nonce( 'wpeu-cs-log' ) ) . ');'
-			. 'data.append("event_type",eventType);data.append("consent_uuid",wpeuUuid);'
+			. 'data.append("nonce",logNonce);'
+			. 'data.append("event_type",eventType);data.append("consent_uuid",ensureWpeuUuid());'
 			. 'data.append("page_url",window.location.href);'
 			. 'data.append("locale",' . wp_json_encode( $locale ) . ');'
 			. 'if(categories){Object.keys(categories).forEach(function(cat){data.append("categories["+cat+"]",categories[cat]?1:0);});}'
-			. 'fetch(' . wp_json_encode( admin_url( 'admin-ajax.php' ) ) . ',{method:"POST",body:data}).catch(function(err){console.error("WPEU Log Error:",err);});};'
+			. 'fetch(' . wp_json_encode( admin_url( 'admin-ajax.php' ) ) . ',{method:"POST",body:data,keepalive:true}).catch(function(err){console.error("WPEU Log Error:",err);});};'
 			. 'const syncWpeuCookies=function(){'
 			. 'if(typeof cc.getConfig!=="function"||typeof cc.acceptedCategory!=="function"){return {};}'
 			. 'const consentIsValid=typeof cc.validConsent!=="function"||cc.validConsent();'
@@ -197,9 +200,11 @@ final class Banner {
 			. 'logConsentEvent(eventType,consentData);};'
 			. 'const ccConfig=' . wp_json_encode( $config ) . ';'
 			. 'ccConfig.onConsent=function(){syncWpeuCookies();};'
-			. 'ccConfig.onFirstConsent=function(){ensureWpeuUuid();const consentData=syncWpeuCookies();logConsentFromState(consentData);};'
+			. 'ccConfig.onFirstConsent=function(){const consentData=syncWpeuCookies();logConsentFromState(consentData);};'
 			. 'ccConfig.onChange=function(event){const consentData=syncWpeuCookies();'
 			. 'if(event&&event.changedCategories&&event.changedCategories.length>0){logConsentFromState(consentData);}};'
+			. 'if(!isPreview){document.querySelectorAll(\'a[href="#wpeu-manage-consent"]\').forEach(function(link){'
+			. 'link.setAttribute("data-cc","show-preferencesModal");});}'
 			. 'cc.run(ccConfig);'
 			. 'if(isPreview&&typeof cc.show==="function"){cc.show(true);return;}'
 			. 'window.addEventListener("wpeu-cs-revoke",function(){const secureAttr=' . $secure_js . ';'

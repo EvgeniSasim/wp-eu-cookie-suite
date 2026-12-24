@@ -44,7 +44,11 @@ npx playwright test --headed
 - Tools toggles persistence.
 
 ### Frontend
-- No consent cookies set on first visit.
-- Rejecting all sets cookies to 0.
-- Accepting all sets cookies to 1.
-- Revoking consent via custom event clears cookies and shows banner without reload.
+
+Use an EU opt-in site with Statistics and Marketing enabled. To include the disabled-logging regression, turn off consent logging under Tools and run `WP_CONSENT_LOGGING=off npm test -- specs/frontend.spec.ts`.
+
+- First visit and startup with an unrelated malformed cookie.
+- Accept and reject choices across visits.
+- Statistics-only and marketing-only choices via a menu link.
+- Logging cookie cleanup and request suppression when logging is off.
+- Revocation and redisplay of the banner.

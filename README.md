@@ -88,7 +88,7 @@ After installation, open **Privaro Cookie Consent Banner** in the WordPress admi
 1. **Banner** — set primary color, layout, and texts (EN/DE included; extend via filters or Polylang/WPML).
 2. **Integrations** — enable *Google Consent Mode v2* and *Script blocker* if you use analytics or ads.
 3. **Scanner** — run a scan, review results, and save cookies to the inventory.
-4. **Pages** — add `[wpeu_cookie_policy]` and/or `[wpeu_cookie_declaration]` to your privacy/cookie pages.
+4. **Pages** — add `[wpeu_cookie_policy]` and/or `[wpeu_cookie_table]` to your privacy/cookie pages.
 5. **Footer** — add `[wpeu_manage_consent]` so visitors can reopen settings anytime.
 6. **Verify** — open the site in a private window: no `_ga` / GTM / Pixel until you accept statistics/marketing.
 
@@ -138,10 +138,12 @@ Node.js is **not** required on production servers.
 | Shortcode | Purpose |
 |-----------|---------|
 | `[wpeu_cookie_policy]` | Cookie policy content block |
-| `[wpeu_cookie_declaration]` | Dynamic cookie table from inventory |
+| `[wpeu_cookie_table]` | Dynamic cookie table from inventory |
 | `[wpeu_manage_consent]` | “Cookie settings” link or button in footer |
 
-Example footer link:
+For a WordPress navigation menu, add a Custom Link with URL `#wpeu-manage-consent` and label “Cookie settings”. After saving a choice, click the link to reopen preferences.
+
+In a shortcode block, use either option below.
 
 ```
 [wpeu_manage_consent]
@@ -156,7 +158,7 @@ Example footer link:
 
 ### Consent logging
 
-Enable under **Consent Log** when you need a local audit trail. Data stays in your database (`wp_wpeu_consent_log`). Configure retention in settings. No data is sent to Privaro or third parties.
+Enable under **Tools** when you need a local audit trail. When you disable logging, Privaro stops sending log requests and removes the logging cookie on the next visit. The visitor’s category choices remain in effect. Data stays in your database (`wp_wpeu_consent_log`). Configure retention in settings. No data is sent to Privaro or third parties.
 
 ## FAQ
 
@@ -208,7 +210,7 @@ There is no automatic importer. Use this checklist on **staging** first:
 2. Map categories: Functional → Necessary, Statistics → Statistics, Marketing → Marketing.
 3. Copy custom script rules to **Integrations → Custom block rules**.
 4. Set privacy/cookie policy URLs in **Banner**.
-5. Replace policy shortcodes with `[wpeu_cookie_policy]` / `[wpeu_cookie_declaration]`.
+5. Replace policy shortcodes with `[wpeu_cookie_policy]` / `[wpeu_cookie_table]`.
 6. Run the **Scanner** and merge into inventory.
 7. Test banner, Consent Mode, Site Kit, and forms (e.g. CF7 reCAPTCHA → marketing).
 8. Deactivate Complianz only after a clean pass.
