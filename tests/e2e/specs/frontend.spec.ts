@@ -1,80 +1,88 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type BrowserContext } from '@playwright/test';
+
+async function consentCookies(context: BrowserContext) {
+  const cookies = await context.cookies();
+  return Object.fromEntries(
+    cookies.filter(cookie => cookie.name.startsWith('wpeu_')).map(cookie => [cookie.name, cookie.value])
+  );
+}
 
 test.describe('Frontend Consent Flow', () => {
-  test.beforeEach(async ({ page, context }) => {
-    // Ensure a fresh context without admin cookies
-    await context.clearCookies();
+  test.beforeEach(async ({ page }) => {
+    // CookieConsent hides its dialogs from automated browsers by default.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     await page.goto('/');
+    await expect(page.locator('.cm[aria-hidden="false"]')).toBeVisible();
   });
 
-  test('Initial state: no consent cookies set', async ({ context }) => {
-    const cookies = await context.cookies();
-    const consentCookies = cookies.filter(c => c.name.startsWith('wpeu_') && c.name !== 'wpeu_consent_uuid');
-    expect(consentCookies.length).toBe(0);
+  test('First visit sets no consent cookies', async ({ context }) => {
+    expect(await consentCookies(context)).toEqual({});
   });
 
-  test('Reject all: category cookies set to 0', async ({ page, context }) => {
-    // Wait for banner to appear
-    const banner = page.locator('#cc-main');
-    await expect(banner).toBeVisible();
+  test('A malformed escape in another cookie does not prevent startup', async ({ page }) => {
+    await page.evaluate(() => { document.cookie = 'unrelated=50%; path=/'; });
+    await page.reload();
+    await expect(page.locator('.cm[aria-hidden="false"]')).toBeVisible();
+  });
 
-    // Click Reject All / Accept Necessary
-    // The button text might vary but we can use the ID/class or data-cc
-    await page.click('button[data-cc="accept-necessary"]');
-
-    // Wait for cookies to be set
-    await page.waitForFunction(() => {
-        return document.cookie.includes('wpeu_statistics=0');
+  for (const [choice, flag] of [['necessary', '0'], ['all', '1']]) {
+    test(`Remember ${choice} on the next visit`, async ({ page, context }) => {
+      await page.locator(`.cm [data-role="${choice}"]`).click();
+      const expected = { wpeu_statistics: flag, wpeu_marketing: flag };
+      expect(await consentCookies(context)).toMatchObject(expected);
+      await page.reload();
+      await expect(page.locator('.cm[aria-hidden="false"]')).toHaveCount(0);
+      expect(await consentCookies(context)).toMatchObject(expected);
     });
+  }
 
-    const cookies = await context.cookies();
-    const statsCookie = cookies.find(c => c.name === 'wpeu_statistics');
-    const marketingCookie = cookies.find(c => c.name === 'wpeu_marketing');
+  test('Change statistics to marketing from a menu link', async ({ page, context }) => {
+    await page.locator('.cm [data-role="show"]').click();
+    const statistics = page.locator('.pm label:has(input[value="statistics"])');
+    const marketing = page.locator('.pm label:has(input[value="marketing"])');
+    await statistics.click();
+    await page.locator('.pm [data-role="save"]').click();
+    expect(await consentCookies(context)).toMatchObject({ wpeu_statistics: '1', wpeu_marketing: '0' });
 
-    expect(statsCookie?.value).toBe('0');
-    expect(marketingCookie?.value).toBe('0');
+    // Simulate the markup emitted by a WordPress custom menu link before banner initialization.
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const link = document.createElement('a');
+        link.href = '#wpeu-manage-consent';
+        link.textContent = 'Test preferences';
+        document.body.prepend(link);
+      });
+    });
+    await page.reload();
+    await page.getByText('Test preferences', { exact: true }).click();
+    await expect(statistics.locator('input')).toBeChecked();
+    await statistics.click();
+    await marketing.click();
+    await page.locator('.pm [data-role="save"]').click();
+    expect(await consentCookies(context)).toMatchObject({ wpeu_statistics: '0', wpeu_marketing: '1' });
   });
 
-  test('Accept all: category cookies set to 1', async ({ page, context }) => {
-    const banner = page.locator('#cc-main');
-    await expect(banner).toBeVisible();
-
-    await page.click('button[data-cc="accept-all"]');
-
-    await page.waitForFunction(() => {
-        return document.cookie.includes('wpeu_statistics=1');
+  test('Disabled logging clears the old UUID and sends no log request', async ({ page, context }) => {
+    test.skip(process.env.WP_CONSENT_LOGGING !== 'off', 'Requires consent logging disabled in Tools');
+    const requests: string[] = [];
+    page.on('request', request => {
+      if (request.postData()?.includes('wpeu_cs_log_consent')) requests.push(request.url());
     });
-
-    const cookies = await context.cookies();
-    const statsCookie = cookies.find(c => c.name === 'wpeu_statistics');
-    const marketingCookie = cookies.find(c => c.name === 'wpeu_marketing');
-
-    expect(statsCookie?.value).toBe('1');
-    expect(marketingCookie?.value).toBe('1');
+    await page.evaluate(() => { document.cookie = 'wpeu_consent_uuid=old; path=/'; });
+    await page.reload();
+    await page.locator('.cm [data-role="necessary"]').click();
+    await page.reload();
+    const cookies = await consentCookies(context);
+    expect(cookies.wpeu_consent_uuid).toBeUndefined();
+    expect(cookies.wpeu_statistics).toBe('0');
+    expect(requests).toEqual([]);
   });
 
-  test('Revoke consent: cookies cleared and banner visible without reload', async ({ page, context }) => {
-    // First accept all
-    await expect(page.locator('#cc-main')).toBeVisible();
-    await page.click('button[data-cc="accept-all"]');
-
-    await page.waitForFunction(() => document.cookie.includes('wpeu_statistics=1'));
-
-    // Now revoke via custom event
-    await page.evaluate(() => {
-      window.dispatchEvent(new CustomEvent('wpeu-cs-revoke'));
-    });
-
-    // Banner should become visible again
-    await expect(page.locator('#cc-main')).toBeVisible();
-
-    // Cookies should be cleared (or set to 0 depending on implementation, but typically cleared)
-    // Actually, v1.1.2 fix was about showing banner without reload.
-    const cookies = await context.cookies();
-    const statsCookie = cookies.find(c => c.name === 'wpeu_statistics');
-
-    // In our implementation, revoke usually clears them or resets.
-    // If they are gone from the context.cookies(), that's one way.
-    expect(statsCookie).toBeUndefined();
+  test('Revoke clears consent cookies and reopens the banner', async ({ page, context }) => {
+    await page.locator('.cm [data-role="all"]').click();
+    await expect(page.locator('.cm[aria-hidden="false"]')).toHaveCount(0);
+    await page.evaluate(() => { window.dispatchEvent(new CustomEvent('wpeu-cs-revoke')); });
+    await expect(page.locator('.cm[aria-hidden="false"]')).toBeVisible();
+    expect(await consentCookies(context)).toEqual({});
   });
 });

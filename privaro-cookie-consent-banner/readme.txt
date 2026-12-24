@@ -2,9 +2,9 @@
 Contributors: evgenij347
 Tags: cookies, gdpr, cookie-consent, privacy, eu
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.4.1
+Stable tag: 1.5.0
 Network: Yes
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -42,7 +42,7 @@ Professional GDPR cookie consent for WordPress: opt-in banner, script blocking, 
 2. Configure the **Banner** tab (texts, colors, policy URLs).
 3. Enable **Integrations** → Google Consent Mode v2 and Script blocker if you use analytics/ads.
 4. Run the **Scanner** and save cookies to your inventory.
-5. Add `[wpeu_cookie_policy]` / `[wpeu_cookie_table]` to your legal pages and `[wpeu_manage_consent]` to the footer.
+5. Add `[wpeu_cookie_policy]` / `[wpeu_cookie_table]` to your legal pages and `[wpeu_manage_consent]` to the footer. For a WordPress menu, add a Custom Link with URL `#wpeu-manage-consent` and label “Cookie settings”.
 6. Test in a private browser window — analytics tags should stay blocked until consent.
 
 **Legal note:** This plugin provides technical compliance tools, not legal advice. You are responsible for policy texts and regulatory compliance.
@@ -165,6 +165,12 @@ Script blocking patterns in `ScriptRegistry` match known third-party domains; th
 4. Integrations — Google Consent Mode v2, script blocker, Site Kit, and iframe placeholders.
 
 == Changelog ==
+
+= 1.5.0 =
+* Open cookie preferences from a WordPress menu using a custom link to `#wpeu-manage-consent`.
+* Disabling consent logging now stops browser log requests and removes the separate logging cookie.
+* Fix banner startup when another cookie contains a malformed percent escape.
+* Tested with WordPress 7.2.
 
 = 1.4.1 =
 * Fix script blocking so JS bodies / data-type attrs are not mutated; unquoted src supported.

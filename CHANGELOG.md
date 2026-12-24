@@ -9,6 +9,21 @@ Breaking changes are summarized here and described in detail in [BREAKING_CHANGE
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-24
+
+### Added
+
+- Open cookie preferences from a WordPress menu by setting a custom link URL to `#wpeu-manage-consent`.
+
+### Fixed
+
+- When consent logging is disabled, skip log requests and remove the separate `wpeu_consent_uuid` cookie while retaining the visitor’s preferences.
+- Read the consent UUID without decoding unrelated cookies. Malformed percent escapes in other cookies no longer prevent banner startup.
+
+### Changed
+
+- Tested with WordPress 7.2.
+
 ## [1.4.1] - 2026-10-16
 
 ### Fixed
@@ -268,7 +283,8 @@ Breaking changes are summarized here and described in detail in [BREAKING_CHANGE
 - Settings JSON import/export, multilingual banner texts (EN/DE).
 - Admin live banner preview (CC-16.1).
 
-[Unreleased]: https://github.com/EvgeniSasim/wp-eu-cookie-suite/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/EvgeniSasim/wp-eu-cookie-suite/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/EvgeniSasim/wp-eu-cookie-suite/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/EvgeniSasim/wp-eu-cookie-suite/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/EvgeniSasim/wp-eu-cookie-suite/compare/v1.3.9...v1.4.0
 [1.3.9]: https://github.com/EvgeniSasim/wp-eu-cookie-suite/compare/v1.3.8...v1.3.9
